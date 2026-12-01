@@ -35,176 +35,166 @@ const DefaultNotFoundHTML = `<!DOCTYPE html>
 </body>
 </html>`
 
-func GetDefaultConfig() *Config {
-	return &Config{
-		Log: Log{
-			Level:      &reader.String{Content: "debug"},
-			Dir:        &reader.String{Content: "./logs"},
-			FileFormat: &reader.String{Content: "2006-01-02.log"},
+var defaultConfig = Config{
+	Log: Log{
+		Level:      "debug",
+		Dir:        "./logs",
+		FileFormat: "2006-01-02.log",
+	},
+	Server: Server{
+		Address: ":3000",
+	},
+	Modifiers: []Modifiers{
+		{
+			ResponseHeader: &ActionModifierResponseHeader{
+				Header: map[string][]string{
+					"Server":            {"CatSync"},
+					"X-CatSync-Version": {"${VERSION}"},
+				},
+			},
+			Version: &ActionModifierVersion{Placeholder: "${VERSION}"},
 		},
-		Server: Server{
-			Address: &reader.String{Content: ":3000"},
+	},
+	Actions: []Action{
+		{
+			Route: "^/$",
+			Type:  ActionServer,
+			Modifiers: Modifiers{
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {htmlContentType}},
+				},
+			},
+			Server: &ActionServerData{Directory: "server/welcome"},
 		},
-		Modifiers: []GlobalModifier{
-			{
-				ActionModifierResponseHeader: &ActionModifierResponseHeader{
+		{
+			Route: "^/string$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
+				},
+			},
+			String: &ActionStringData{Content: &reader.String{Content: "ActionString: plain text response\n"}},
+		},
+		{
+			Route: "^/file$",
+			Type:  ActionFile,
+			Modifiers: Modifiers{
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{"Cache-Control": {"public, max-age=60"}},
+				},
+			},
+			File: &ActionFileData{Path: "./data/hello.txt"},
+		},
+		{
+			Route: "^/status/200$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Status: &ActionModifierStatus{Status: 200},
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
+				},
+			},
+			String: &ActionStringData{Content: &reader.String{Content: "Status: 200 OK\n"}},
+		},
+		{
+			Route: "^/status/201$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Status: &ActionModifierStatus{Status: 201},
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
+				},
+			},
+			String: &ActionStringData{Content: &reader.String{Content: "Status: 201 Created\n"}},
+		},
+		{
+			Route: "^/status/204$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Status: &ActionModifierStatus{Status: 204},
+			},
+			String: &ActionStringData{},
+		},
+		{
+			Route: "^/headers$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				ResponseHeader: &ActionModifierResponseHeader{
 					Header: map[string][]string{
-						"Server":            {"CatSync"},
-						"X-CatSync-Version": {"${VERSION}"},
+						contentTypeHeader: {plainTextContentType},
+						"X-Global":        {"from-global-modifier"},
 					},
 				},
+			},
+			String: &ActionStringData{
+				Modifiers: Modifiers{
+					ResponseHeader: &ActionModifierResponseHeader{
+						Header: map[string][]string{"X-Payload": {"from-payload"}},
+					},
+				},
+				Content: &reader.String{Content: "Headers demo - check response headers:\n- X-Global: from-global-modifier\n- X-Payload: from-payload\n"},
 			},
 		},
-		Actions: []Action{
-			{
-				Route: &reader.String{Content: "^/$"},
-				Type:  &reader.String{Content: "server"},
-				GlobalModifier: GlobalModifier{
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {htmlContentType}},
-					},
+		{
+			Route: "^/auth$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Auth: &ActionModifierAuth{
+					Header:   map[string][]string{"X-Token": {"^secret$"}},
+					Fallback: ActionModifierAuthFallback{Type: AuthFallbackNext},
 				},
-				ActionServer: &ActionServerData{
-					Directory: &reader.String{Content: "server/welcome"},
-				},
-			},
-			{
-				Route: &reader.String{Content: "^/string$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
-				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "ActionString: plain text response\n"}},
-			},
-			{
-				Route: &reader.String{Content: "^/file$"},
-				Type:  &reader.String{Content: "file"},
-				GlobalModifier: GlobalModifier{
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{"Cache-Control": {"public, max-age=60"}},
-					},
-				},
-				ActionFile: &ActionFileData{Path: &reader.String{Content: "./data/hello.txt"}},
-			},
-			{
-				Route: &reader.String{Content: "^/status/200$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierStatus: &ActionModifierStatus{Status: 200},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
-				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "Status: 200 OK\n"}},
-			},
-			{
-				Route: &reader.String{Content: "^/status/201$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierStatus: &ActionModifierStatus{Status: 201},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
-				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "Status: 201 Created\n"}},
-			},
-			{
-				Route: &reader.String{Content: "^/status/204$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierStatus: &ActionModifierStatus{Status: 204},
-				},
-				ActionString: &ActionStringData{},
-			},
-			{
-				Route: &reader.String{Content: "^/headers$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{
-							contentTypeHeader: {plainTextContentType},
-							"X-Global":        {"from-global-modifier"},
-						},
-					},
-				},
-				ActionString: &ActionStringData{
-					GlobalModifier: GlobalModifier{
-						ActionModifierResponseHeader: &ActionModifierResponseHeader{
-							Header: map[string][]string{"X-Payload": {"from-payload"}},
-						},
-					},
-					Content: &reader.String{Content: "Headers demo - check response headers:\n- X-Global: from-global-modifier\n- X-Payload: from-payload\n"},
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
 				},
 			},
-			{
-				Route: &reader.String{Content: "^/auth$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierAuth: &ActionModifierAuth{
-						Header: map[string][]*reader.String{
-							"X-Token": {{Content: "^secret$"}},
-						},
-						Fallback: &ActionModifierAuthFallback{Type: AuthFallbackNext},
-					},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
+			String: &ActionStringData{Content: &reader.String{Content: "Auth success! (X-Token: secret)\n"}},
+		},
+		{
+			Route: "^/auth/jump$",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Auth: &ActionModifierAuth{
+					Header:   map[string][]string{"X-Token": {"^secret$"}},
+					Fallback: ActionModifierAuthFallback{Type: AuthFallbackJump, JumpLabel: "auth-fallback"},
 				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "Auth success! (X-Token: secret)\n"}},
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
+				},
 			},
-			{
-				Route: &reader.String{Content: "^/auth/jump$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierAuth: &ActionModifierAuth{
-						Header: map[string][]*reader.String{
-							"X-Token": {{Content: "^secret$"}},
-						},
-						Fallback: &ActionModifierAuthFallback{Type: AuthFallbackJump, JumpTo: 10},
-					},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
+			String: &ActionStringData{Content: &reader.String{Content: "Auth success with jump!\n"}},
+		},
+		{
+			Route: "^/auth/fallback$",
+			Label: "auth-fallback",
+			Type:  ActionString,
+			Modifiers: Modifiers{
+				Status: &ActionModifierStatus{Status: 401},
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
 				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "Auth success with jump!\n"}},
 			},
-			{
-				Route: &reader.String{Content: "^/auth/fallback$"},
-				Type:  &reader.String{Content: string(ActionString)},
-				GlobalModifier: GlobalModifier{
-					ActionModifierStatus: &ActionModifierStatus{Status: 401},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
+			String: &ActionStringData{Content: &reader.String{Content: "Auth failed - jumped to fallback\n"}},
+		},
+		{
+			Route: "^/reload$",
+			Type:  ActionReload,
+			Modifiers: Modifiers{
+				ResponseHeader: &ActionModifierResponseHeader{
+					Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
 				},
-				ActionString: &ActionStringData{Content: &reader.String{Content: "Auth failed - jumped to fallback\n"}},
 			},
-			{
-				Route: &reader.String{Content: "^/reload$"},
-				Type:  &reader.String{Content: "reload"},
-				GlobalModifier: GlobalModifier{
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {plainTextContentType}},
-					},
-				},
-				ActionReload: &ActionReloadData{},
+			Reload: &ActionReloadData{},
+		},
+		{
+			Type: ActionServer,
+			Modifiers: Modifiers{
+				Status: &ActionModifierStatus{Status: 404},
 			},
-			{
-				Route: &reader.String{},
-				Type:  &reader.String{Content: "server"},
-				GlobalModifier: GlobalModifier{
-					ActionModifierStatus: &ActionModifierStatus{Status: 404},
-					ActionModifierResponseHeader: &ActionModifierResponseHeader{
-						Header: map[string][]string{contentTypeHeader: {htmlContentType}},
-					},
-				},
-				ActionServer: &ActionServerData{
-					Directory:    &reader.String{Content: "server/welcome"},
-					NotFoundHTML: &reader.String{Content: DefaultNotFoundHTML},
-				},
+			Server: &ActionServerData{
+				Directory:    "server/welcome",
+				NotFoundHTML: &reader.String{Content: DefaultNotFoundHTML},
 			},
 		},
-	}
+	},
 }

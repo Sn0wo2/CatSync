@@ -1,91 +1,74 @@
 package reader
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
+	"fmt"
 
 	"gopkg.in/yaml.v3"
 )
 
-func (r *String) UnmarshalJSON(data []byte) error {
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		r.Type = StringTypeString
-		r.Content = s
+type plain String
+
+func (s *String) UnmarshalJSON(data []byte) error {
+	var content string
+	if json.Unmarshal(data, &content) == nil {
+		*s = String{Content: content}
 
 		return nil
 	}
 
-	type alias String
-
-	var a alias
-	if err := json.Unmarshal(data, &a); err != nil {
+	var m map[string]string
+	if err := json.Unmarshal(data, &m); err != nil {
 		return err
 	}
 
-	r.Type = a.Type
-
-	r.Content = a.Content
-	if r.Type == "" {
-		r.Type = StringTypeString
-	}
-
-	return nil
+	return s.fromMap(m)
 }
 
-func (r *String) MarshalJSON() ([]byte, error) {
-	if r == nil {
-		return []byte("null"), nil
+func (s *String) MarshalJSON() ([]byte, error) {
+	if s.Type == "" || s.Type == StringTypeString {
+		return json.Marshal(s.Content)
 	}
 
-	if r.Type == "" || r.Type == StringTypeString {
-		return json.Marshal(r.Content)
-	}
-
-	type alias String
-
-	return json.Marshal((*alias)(r))
+	return json.Marshal((*plain)(s))
 }
 
-func (r *String) UnmarshalYAML(node *yaml.Node) error {
-	if node == nil {
-		return nil
-	}
-
+func (s *String) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind == yaml.ScalarNode {
-		r.Type = StringTypeString
-		r.Content = node.Value
+		*s = String{Content: node.Value}
 
 		return nil
 	}
 
-	type alias String
-
-	var a alias
-	if err := node.Decode(&a); err != nil {
+	var m map[string]string
+	if err := node.Decode(&m); err != nil {
 		return err
 	}
 
-	r.Type = a.Type
-
-	r.Content = a.Content
-	if r.Type == "" {
-		r.Type = StringTypeString
-	}
-
-	return nil
+	return s.fromMap(m)
 }
 
-//nolint:nilnil // MarshalYAML returns nil for a nil receiver, which is the canonical YAML representation of null.
-func (r *String) MarshalYAML() (any, error) {
-	if r == nil {
-		return nil, nil
+func (s *String) MarshalYAML() (any, error) {
+	if s.Type == "" || s.Type == StringTypeString {
+		return s.Content, nil
 	}
 
-	if r.Type == "" || r.Type == StringTypeString {
-		return r.Content, nil
+	return (*plain)(s), nil
+}
+
+func (s *String) fromMap(m map[string]string) error {
+	for k := range m {
+		if k != "type" && k != "content" {
+			return fmt.Errorf("unknown field %q in dynamic string", k)
+		}
 	}
 
-	type alias String
+	switch t := StringType(m["type"]); t {
+	case "", StringTypeAuto, StringTypeString, StringTypePath, StringTypeHTTP:
+		*s = String{Type: t, Content: m["content"]}
 
-	return (*alias)(r), nil
+		return nil
+	default:
+		return fmt.Errorf("invalid dynamic string type: %q", t)
+	}
 }

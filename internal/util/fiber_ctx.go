@@ -1,55 +1,66 @@
 package util
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
+	"slices"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/utils/v2"
 )
+
+var loggedHeaders = []string{
+	fiber.HeaderAccept,
+	fiber.HeaderAcceptEncoding,
+	fiber.HeaderAcceptLanguage,
+	fiber.HeaderConnection,
+	fiber.HeaderContentLength,
+	fiber.HeaderContentType,
+	fiber.HeaderHost,
+	fiber.HeaderUserAgent,
+	fiber.HeaderXForwardedFor,
+}
 
 type LazyFiberContext struct{ fiber.Ctx }
 
-func (ctx LazyFiberContext) LogValue() slog.Value {
+func (c LazyFiberContext) LogValue() slog.Value {
 	var sb strings.Builder
 
-	ips := ctx.IPs()
-	if len(ips) == 0 {
-		ips = []string{ctx.IP()}
+	status := c.Response().StatusCode()
+	_, _ = fmt.Fprintf(&sb, "%s -> %s %d %s %s", c.IP(), c.Method(), status, http.StatusText(status), c.Path())
+
+	sep := "?"
+
+	for key := range c.Request().URI().QueryArgs().All() {
+		sb.WriteString(sep)
+		sb.Write(key)
+		sb.WriteString("=***")
+
+		sep = "&"
 	}
 
-	sb.WriteString(strings.Join(ips, ", "))
+	sep = " { "
 
-	sb.WriteString(" -> ")
-	sb.WriteString(ctx.Method())
+	for key, value := range c.Request().Header.All() {
+		sb.WriteString(sep)
+		sb.Write(key)
+		sb.WriteByte(':')
 
-	sb.WriteString(" ")
-
-	if statusCode := ctx.Response().StatusCode(); statusCode != 0 {
-		sb.WriteString(strconv.Itoa(statusCode))
-		sb.WriteString(" ")
-		sb.WriteString(http.StatusText(statusCode))
-		sb.WriteString(" ")
-	}
-
-	sb.WriteString(utils.UnsafeString(ctx.Request().RequestURI()))
-
-	var headers []string
-
-	for key, value := range ctx.Request().Header.All() {
-		v := utils.UnsafeString(value)
-		if len(v) > 20 {
-			v = v[:12] + "..."
+		switch {
+		case !slices.Contains(loggedHeaders, string(key)):
+			sb.WriteString("***")
+		case len(value) > 20:
+			sb.Write(value[:12])
+			sb.WriteString("...")
+		default:
+			sb.Write(value)
 		}
 
-		headers = append(headers, utils.UnsafeString(key)+":"+v)
+		sep = ", "
 	}
 
-	if len(headers) > 0 {
-		sb.WriteString(" { ")
-		sb.WriteString(strings.Join(headers, ", "))
+	if sep == ", " {
 		sb.WriteString(" }")
 	}
 

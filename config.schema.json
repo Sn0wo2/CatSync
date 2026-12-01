@@ -4,37 +4,113 @@
   "$ref": "#/$defs/Config",
   "$defs": {
     "Action": {
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "file"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "file"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "string"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "server"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "server"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reload"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "reload"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        }
+      ],
       "properties": {
         "route": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "label": {
           "type": "string"
@@ -43,34 +119,12 @@
           "type": "boolean"
         },
         "type": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "file",
+            "string",
+            "server",
+            "reload"
           ]
         },
         "actionModifierResponseHeader": {
@@ -82,7 +136,7 @@
         "actionModifierAuth": {
           "$ref": "#/$defs/ActionModifierAuth"
         },
-        "actionVersionModifier": {
+        "actionModifierVersion": {
           "$ref": "#/$defs/ActionModifierVersion"
         },
         "actionModifierAge": {
@@ -104,7 +158,6 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "route",
         "type"
       ]
     },
@@ -119,42 +172,15 @@
         "actionModifierAuth": {
           "$ref": "#/$defs/ActionModifierAuth"
         },
-        "actionVersionModifier": {
+        "actionModifierVersion": {
           "$ref": "#/$defs/ActionModifierVersion"
         },
         "actionModifierAge": {
           "$ref": "#/$defs/ActionModifierAge"
         },
         "path": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string",
+          "minLength": 1
         },
         "dontSetContentType": {
           "type": "boolean"
@@ -163,8 +189,7 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "path",
-        "dontSetContentType"
+        "path"
       ]
     },
     "ActionModifierAge": {
@@ -218,35 +243,7 @@
         "header": {
           "additionalProperties": {
             "items": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "string",
-                        "path",
-                        "http"
-                      ]
-                    },
-                    "content": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "content"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "type": "string"
             },
             "type": "array"
           },
@@ -254,39 +251,11 @@
         },
         "query": {
           "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "string",
-                      "path",
-                      "http"
-                    ]
-                  },
-                  "content": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false,
-                "type": "object",
-                "required": [
-                  "content"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string"
           },
           "type": "object"
         },
-        "IPWhiteListlist": {
+        "ipAllowlist": {
           "items": {
             "type": "string"
           },
@@ -328,12 +297,19 @@
         }
       },
       "additionalProperties": false,
-      "type": "object"
+      "type": "object",
+      "required": [
+        "fallback"
+      ]
     },
     "ActionModifierAuthFallback": {
       "properties": {
         "type": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "next",
+            "jump"
+          ]
         },
         "jumpTo": {
           "type": "integer"
@@ -354,35 +330,7 @@
           "$ref": "#/$defs/Header"
         },
         "upstream": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -392,80 +340,54 @@
       ]
     },
     "ActionModifierStatus": {
+      "anyOf": [
+        {
+          "properties": {
+            "status": {
+              "minimum": 100
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        {
+          "properties": {
+            "upstream": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "upstream"
+          ]
+        }
+      ],
       "properties": {
         "status": {
+          "anyOf": [
+            {
+              "const": 0
+            },
+            {
+              "maximum": 599,
+              "minimum": 100
+            }
+          ],
           "type": "integer"
         },
         "upstream": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         }
       },
       "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "status"
-      ]
+      "type": "object"
     },
     "ActionModifierVersion": {
       "properties": {
         "placeholder": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false,
@@ -485,7 +407,7 @@
         "actionModifierAuth": {
           "$ref": "#/$defs/ActionModifierAuth"
         },
-        "actionVersionModifier": {
+        "actionModifierVersion": {
           "$ref": "#/$defs/ActionModifierVersion"
         },
         "actionModifierAge": {
@@ -506,74 +428,19 @@
         "actionModifierAuth": {
           "$ref": "#/$defs/ActionModifierAuth"
         },
-        "actionVersionModifier": {
+        "actionModifierVersion": {
           "$ref": "#/$defs/ActionModifierVersion"
         },
         "actionModifierAge": {
           "$ref": "#/$defs/ActionModifierAge"
         },
         "directory": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string",
+          "minLength": 1
         },
         "indexFiles": {
           "items": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "string",
-                      "path",
-                      "http"
-                    ]
-                  },
-                  "content": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false,
-                "type": "object",
-                "required": [
-                  "content"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string"
           },
           "type": "array"
         },
@@ -626,7 +493,7 @@
         "actionModifierAuth": {
           "$ref": "#/$defs/ActionModifierAuth"
         },
-        "actionVersionModifier": {
+        "actionModifierVersion": {
           "$ref": "#/$defs/ActionModifierVersion"
         },
         "actionModifierAge": {
@@ -665,10 +532,7 @@
         }
       },
       "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "content"
-      ]
+      "type": "object"
     },
     "Config": {
       "properties": {
@@ -680,7 +544,7 @@
         },
         "modifiers": {
           "items": {
-            "$ref": "#/$defs/GlobalModifier"
+            "$ref": "#/$defs/Modifiers"
           },
           "type": "array"
         },
@@ -699,27 +563,6 @@
         "actions"
       ]
     },
-    "GlobalModifier": {
-      "properties": {
-        "actionModifierResponseHeader": {
-          "$ref": "#/$defs/ActionModifierResponseHeader"
-        },
-        "actionModifierStatus": {
-          "$ref": "#/$defs/ActionModifierStatus"
-        },
-        "actionModifierAuth": {
-          "$ref": "#/$defs/ActionModifierAuth"
-        },
-        "actionVersionModifier": {
-          "$ref": "#/$defs/ActionModifierVersion"
-        },
-        "actionModifierAge": {
-          "$ref": "#/$defs/ActionModifierAge"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object"
-    },
     "Header": {
       "additionalProperties": {
         "items": {
@@ -732,225 +575,125 @@
     "Log": {
       "properties": {
         "dir": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "level": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "fileFormat": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         }
       },
       "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "dir",
-        "level",
-        "fileFormat"
-      ]
+      "type": "object"
+    },
+    "Modifiers": {
+      "properties": {
+        "actionModifierResponseHeader": {
+          "$ref": "#/$defs/ActionModifierResponseHeader"
+        },
+        "actionModifierStatus": {
+          "$ref": "#/$defs/ActionModifierStatus"
+        },
+        "actionModifierAuth": {
+          "$ref": "#/$defs/ActionModifierAuth"
+        },
+        "actionModifierVersion": {
+          "$ref": "#/$defs/ActionModifierVersion"
+        },
+        "actionModifierAge": {
+          "$ref": "#/$defs/ActionModifierAge"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
     },
     "Server": {
       "properties": {
         "address": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "prefork": {
-          "type": "boolean"
+          "type": "string",
+          "minLength": 1
         },
         "tls": {
           "$ref": "#/$defs/ServerTLS"
+        },
+        "trustedProxies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "proxyHeader": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "address",
-        "tls"
+        "address"
       ]
     },
     "ServerTLS": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "cert": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "cert"
+            ]
+          },
+          "then": {
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "key"
+            ]
+          },
+          "then": {
+            "properties": {
+              "cert": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "cert"
+            ]
+          }
+        }
+      ],
       "properties": {
         "cert": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "key": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "auto",
-                    "string",
-                    "path",
-                    "http"
-                  ]
-                },
-                "content": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "content"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         }
       },
       "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "cert",
-        "key"
-      ]
+      "type": "object"
     }
   },
   "title": "CatSync Config",

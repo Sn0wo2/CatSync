@@ -4,280 +4,57 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/netip"
 	"strings"
 
-	"github.com/Sn0wo2/CatSync/config/reader"
 	"github.com/Sn0wo2/CatSync/internal/util"
+	"github.com/Sn0wo2/caelum"
 )
 
-func validateRequiredString(where string, value *reader.String) error {
-	if value == nil {
-		return fmt.Errorf("%s is required", where)
+func (l Log) SlogLevel() (slog.Level, error) {
+	switch strings.ToLower(strings.TrimSpace(l.Level)) {
+	case "trace":
+		return caelum.LevelTrace, nil
+	case "", "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn", "warning":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	default:
+		return 0, fmt.Errorf("invalid log.level: %q", l.Level)
 	}
-
-	if err := value.ValidateNoIO(); err != nil {
-		return fmt.Errorf("invalid %s: %w", where, err)
-	}
-
-	return nil
-}
-
-func validateOptionalString(where string, value *reader.String) error {
-	if value == nil {
-		return nil
-	}
-
-	if content, literal := value.LiteralTrim(); literal && content == "" {
-		return nil
-	}
-
-	if err := value.ValidateNoIO(); err != nil {
-		return fmt.Errorf("invalid %s: %w", where, err)
-	}
-
-	return nil
 }
 
 func (c *Config) Validate() error {
-	if c == nil {
-		return errors.New("nil config")
+	var errs []error
+
+	if _, err := c.Log.SlogLevel(); err != nil {
+		errs = append(errs, err)
 	}
 
-	var ec []error
+	if c.Log.Dir != "" && c.Log.FileFormat == "" {
+		errs = append(errs, errors.New("log.fileFormat is required when log.dir is set"))
+	}
 
-	addErr := func(err error) {
-		if err != nil {
-			ec = append(ec, err)
+	if c.Server.Address == "" {
+		errs = append(errs, errors.New("server.address is required"))
+	}
+
+	if (c.Server.TLS.Cert == "") != (c.Server.TLS.Key == "") {
+		errs = append(errs, errors.New("server.tls.cert and server.tls.key must be set together"))
+	}
+
+	for i, p := range c.Server.TrustedProxies {
+		if _, err := util.ParsePrefix(p); err != nil {
+			errs = append(errs, fmt.Errorf("server.trustedProxies[%d]: %w", i, err))
 		}
 	}
 
-	addErr(validateRequiredString("log.fileFormat", c.Log.FileFormat))
-	addErr(validateRequiredString("server.address", c.Server.Address))
-
-	if len(c.Actions) == 0 {
-		addErr(errors.New("actions is required"))
+	if c.Server.ProxyHeader != "" && len(c.Server.TrustedProxies) == 0 {
+		errs = append(errs, errors.New("server.proxyHeader requires server.trustedProxies"))
 	}
 
-	labelIndex := make(map[string]struct{}, len(c.Actions))
-	for i, act := range c.Actions {
-		if act.TypeName() == "" {
-			addErr(fmt.Errorf("actions[%d].type is required", i))
-		}
-
-		if act.Label != "" {
-			if _, duplicate := labelIndex[act.Label]; duplicate {
-				addErr(fmt.Errorf("duplicate action label at actions[%d]: %q", i, act.Label))
-			}
-
-			labelIndex[act.Label] = struct{}{}
-		}
-	}
-
-	for i, gm := range c.Modifiers {
-		validateModifier(fmt.Sprintf("modifiers[%d]", i), &gm, len(c.Actions), labelIndex, addErr)
-	}
-
-	for i, act := range c.Actions {
-		route, ok := act.Route.LiteralTrim()
-		if !ok {
-			addErr(fmt.Errorf("actions[%d].route must be a literal string (type=string)", i))
-
-			route = ""
-		}
-
-		if route != "" {
-			if _, err := util.GetCompiledRegexp(route); err != nil {
-				addErr(fmt.Errorf("invalid action route regexp at actions[%d].route (%q): %w", i, route, err))
-			}
-		}
-
-		validateModifier(fmt.Sprintf("actions[%d]", i), &act.GlobalModifier, len(c.Actions), labelIndex, addErr)
-
-		payload := act.GetPayload()
-		if payload == nil {
-			addErr(fmt.Errorf("actions[%d] type=%s but payload is nil", i, act.TypeName()))
-
-			continue
-		}
-
-		switch act.TypeName() {
-		case ActionFile:
-			addErr(validateRequiredString(fmt.Sprintf("actions[%d].file.path", i), act.ActionFile.Path))
-		case ActionString:
-			addErr(validateOptionalString(fmt.Sprintf("actions[%d].string.content", i), act.ActionString.Content))
-		case ActionServer:
-			addErr(validateRequiredString(fmt.Sprintf("actions[%d].server.directory", i), act.ActionServer.Directory))
-
-			for j, indexFile := range act.ActionServer.IndexFiles {
-				addErr(validateRequiredString(fmt.Sprintf("actions[%d].server.indexFiles[%d]", i, j), indexFile))
-			}
-		case ActionReload:
-		}
-
-		validateModifier(fmt.Sprintf("actions[%d].%s", i, act.TypeName()), payload.GetGlobalModifier(), len(c.Actions), labelIndex, addErr)
-	}
-
-	return errors.Join(ec...)
-}
-
-func validateModifier(prefix string, modifier *GlobalModifier, actionCount int, labels map[string]struct{}, add func(error)) {
-	modifier.EachModifier(func(m any) {
-		switch mod := m.(type) {
-		case *ActionModifierStatus:
-			where := prefix + ".actionModifierStatus"
-
-			if err := validateOptionalString(where+".upstream", mod.Upstream); err != nil {
-				add(err)
-
-				return
-			}
-
-			if modifier.Status == 0 {
-				if err := validateRequiredString(where+".upstream", mod.Upstream); err != nil {
-					add(fmt.Errorf("status or valid upstream is required at %s: %w", where, err))
-
-					return
-				}
-			}
-
-			if modifier.Status != 0 && (modifier.Status < 100 || modifier.Status > 599) {
-				add(fmt.Errorf("invalid status code at %s: %d", where, modifier.Status))
-
-				return
-			}
-		case *ActionModifierAuth:
-			where := prefix + ".actionModifierAuth"
-			if mod.Fallback == nil || mod.Fallback.Type == "" {
-				add(fmt.Errorf("auth fallback is required at %s", where))
-
-				return
-			}
-
-			switch mod.Fallback.Type {
-			case AuthFallbackJump:
-				if actionCount == 0 {
-					add(fmt.Errorf("auth fallback jumpTo out of range at %s: no actions", where))
-
-					return
-				}
-
-				if mod.Fallback.JumpLabel != "" {
-					if _, exists := labels[mod.Fallback.JumpLabel]; !exists {
-						add(fmt.Errorf("auth fallback jumpLabel %q not found at %s", mod.Fallback.JumpLabel, where))
-					}
-				} else if mod.Fallback.JumpTo < 0 || mod.Fallback.JumpTo >= actionCount {
-					add(fmt.Errorf("auth fallback jumpTo out of range at %s: %d", where, mod.Fallback.JumpTo))
-				}
-			case AuthFallbackNext:
-			default:
-				add(fmt.Errorf("invalid auth fallback type at %s: %q", where, mod.Fallback.Type))
-			}
-
-			for k, patterns := range mod.Header {
-				for _, pr := range patterns {
-					pat, ok := pr.LiteralTrim()
-					if !ok || pat == "" {
-						add(fmt.Errorf("auth.header pattern is empty at %s (header=%q)", where, k))
-
-						continue
-					}
-
-					if _, err := util.GetCompiledRegexp(pat); err != nil {
-						add(fmt.Errorf("invalid auth header regexp at %s (header=%q, pattern=%q): %w", where, k, pat, err))
-					}
-				}
-			}
-
-			for k, pr := range mod.Query {
-				pat, ok := pr.LiteralTrim()
-				if !ok || pat == "" {
-					add(fmt.Errorf("auth.query pattern is empty at %s (key=%q)", where, k))
-
-					continue
-				}
-
-				if _, err := util.GetCompiledRegexp(pat); err != nil {
-					add(fmt.Errorf("invalid auth query regexp at %s (key=%q, pattern=%q): %w", where, k, pat, err))
-				}
-			}
-
-			for _, raw := range mod.IPWhiteList {
-				s := strings.TrimSpace(raw)
-				if s == "" {
-					continue
-				}
-
-				if strings.Contains(s, "/") {
-					if _, err := netip.ParsePrefix(s); err != nil {
-						add(fmt.Errorf("invalid auth ipAllowlist CIDR at %s (value=%q): %w", where, raw, err))
-					}
-
-					continue
-				}
-
-				if _, err := netip.ParseAddr(s); err != nil {
-					add(fmt.Errorf("invalid auth ipAllowlist ip at %s (value=%q): %w", where, raw, err))
-				}
-			}
-
-			if mod.IPFile != nil {
-				if err := mod.IPFile.ValidateNoIO(); err != nil {
-					add(fmt.Errorf("invalid auth ipAllowlistFile at %s: %w", where, err))
-				}
-			}
-		case *ActionModifierResponseHeader:
-			add(validateOptionalString(prefix+".actionModifierResponseHeader.upstream", mod.Upstream))
-		case *ActionModifierVersion:
-			add(validateRequiredString(prefix+".actionVersionModifier.placeholder", mod.Placeholder))
-		case *ActionModifierAge:
-			where := prefix + ".actionModifierAge"
-
-			if len(modifier.Recipients) == 0 {
-				add(fmt.Errorf("at least one recipient is required at %s", where))
-			}
-
-			for i, r := range modifier.Recipients {
-				if err := validateRequiredString(fmt.Sprintf("%s.recipients[%d]", where, i), r); err != nil {
-					add(err)
-				}
-			}
-		}
-	})
-}
-
-func (c *Config) LogWarnings(logger *slog.Logger) {
-	if c == nil || logger == nil {
-		return
-	}
-
-	if len(c.Actions) == 0 {
-		logger.Warn("Config >> no actions configured; router will fall through to fiber (ctx.Next())")
-
-		return
-	}
-
-	for i, action := range c.Actions {
-		route, _ := action.Route.LiteralTrim()
-		if route == "" {
-			logger.Info("Config >> action route is empty; action is jump-only",
-				"index", i,
-				"type", string(action.TypeName()),
-			)
-		}
-	}
-
-	lastIndex := len(c.Actions) - 1
-	lastType := c.Actions[lastIndex].TypeName()
-	logger.Info("Config >> notfound handler is the last action",
-		"index", lastIndex,
-		"type", string(lastType),
-	)
-
-	if lastType == ActionFile {
-		logger.Warn("Config >> notfound handler is file action; may leak file contents",
-			"index", lastIndex,
-			"type", string(lastType),
-		)
-	}
+	return errors.Join(errs...)
 }

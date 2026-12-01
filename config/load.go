@@ -1,32 +1,31 @@
 package config
 
 import (
-	"cmp"
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"io"
 
-	"github.com/Sn0wo2/CatSync/log"
 	"github.com/Sn0wo2/ordo"
 	"github.com/Sn0wo2/ordo/format"
 	"gopkg.in/yaml.v3"
 )
 
-var CLIConfigPath string
-
-const defaultConfigPath = "./data/config.yml"
-
-var loader = &ordo.Loader[Config]{
+var Loader = &ordo.Loader[Config]{
 	Formats: []format.Format[Config]{
-		format.NewFormatter[Config]("yaml", []string{".yml", ".yaml"}, 10, yaml.Unmarshal, yaml.Marshal),
-		format.JSON[Config](),
+		format.NewFormatter[Config]("yaml", []string{".yml", ".yaml"}, 10, func(b []byte, v any) error {
+			dec := yaml.NewDecoder(bytes.NewReader(b))
+			dec.KnownFields(true)
+
+			if err := dec.Decode(v); !errors.Is(err, io.EOF) {
+				return err
+			}
+
+			return nil
+		}, yaml.Marshal),
+		format.JSON[Config](json.RejectUnknownMembers(true), jsontext.WithIndent("  ")),
 	},
-	Default:  GetDefaultConfig(),
+	Default:  &defaultConfig,
 	Validate: (*Config).Validate,
-	OnLoaded: func(path string) { log.Writef("Config loaded from file: %s", path) },
-}
-
-func LoadConfig(configPath string) (*Config, string, error) {
-	return loader.Load(cmp.Or(configPath, CLIConfigPath, defaultConfigPath))
-}
-
-func SaveConfig(cfg *Config, fileName string) error {
-	return loader.Save(cfg, fileName)
 }

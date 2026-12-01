@@ -7,111 +7,50 @@ import (
 )
 
 type Config struct {
-	Log       Log              `json:"log"                 yaml:"log"`
-	Server    Server           `json:"server"              yaml:"server"`
-	Modifiers []GlobalModifier `json:"modifiers,omitempty" optional:"true" yaml:"modifiers,omitempty"`
-	Actions   []Action         `json:"actions"             yaml:"actions"`
+	Log       Log         `json:"log"                 yaml:"log"`
+	Server    Server      `json:"server"              yaml:"server"`
+	Modifiers []Modifiers `json:"modifiers,omitempty" yaml:"modifiers,omitempty"`
+	Actions   []Action    `json:"actions"             yaml:"actions"`
 }
 
 type Log struct {
-	Dir        *reader.String `json:"dir"        optional:"true"   yaml:"dir"`
-	Level      *reader.String `json:"level"      optional:"true"   yaml:"level"`
-	FileFormat *reader.String `json:"fileFormat" yaml:"fileFormat"`
+	Dir        string `json:"dir,omitempty"        yaml:"dir,omitempty"`
+	Level      string `json:"level,omitempty"      yaml:"level,omitempty"`
+	FileFormat string `json:"fileFormat,omitempty" yaml:"fileFormat,omitempty"`
 }
 
 type Server struct {
-	Address *reader.String `json:"address"           yaml:"address"`
-	Prefork bool           `json:"prefork,omitempty" optional:"true" yaml:"prefork,omitempty"`
-	TLS     ServerTLS      `json:"tls"               optional:"true" yaml:"tls"`
+	Address        string    `json:"address"                  yaml:"address"`
+	TLS            ServerTLS `json:"tls,omitzero"             yaml:"tls,omitempty"`
+	TrustedProxies []string  `json:"trustedProxies,omitempty" yaml:"trustedProxies,omitempty"`
+	ProxyHeader    string    `json:"proxyHeader,omitempty"    yaml:"proxyHeader,omitempty"`
 }
-
-type GlobalModifier struct {
-	*ActionModifierResponseHeader `json:"actionModifierResponseHeader,omitempty" optional:"true" yaml:"actionModifierResponseHeader,omitempty"`
-	*ActionModifierStatus         `json:"actionModifierStatus,omitempty"         optional:"true" yaml:"actionModifierStatus,omitempty"`
-	*ActionModifierAuth           `json:"actionModifierAuth,omitempty"           optional:"true" yaml:"actionModifierAuth,omitempty"`
-	*ActionModifierVersion        `json:"actionVersionModifier,omitempty"        optional:"true" yaml:"actionVersionModifier,omitempty"`
-	*ActionModifierAge            `json:"actionModifierAge,omitempty"            optional:"true" yaml:"actionModifierAge,omitempty"`
-}
-
-func (gm *GlobalModifier) EachModifier(fn func(any)) {
-	if gm == nil {
-		return
-	}
-
-	if gm.ActionModifierStatus != nil {
-		fn(gm.ActionModifierStatus)
-	}
-
-	if gm.ActionModifierAuth != nil {
-		fn(gm.ActionModifierAuth)
-	}
-
-	if gm.ActionModifierResponseHeader != nil {
-		fn(gm.ActionModifierResponseHeader)
-	}
-
-	if gm.ActionModifierVersion != nil {
-		fn(gm.ActionModifierVersion)
-	}
-
-	if gm.ActionModifierAge != nil {
-		fn(gm.ActionModifierAge)
-	}
-}
-
-func (gm *GlobalModifier) GetGlobalModifier() *GlobalModifier { return gm }
 
 type ServerTLS struct {
-	Cert *reader.String `json:"cert" yaml:"cert"`
-	Key  *reader.String `json:"key"  yaml:"key"`
+	Cert string `json:"cert,omitempty" yaml:"cert,omitempty"`
+	Key  string `json:"key,omitempty"  yaml:"key,omitempty"`
+}
+
+type Modifiers struct {
+	ResponseHeader *ActionModifierResponseHeader `json:"actionModifierResponseHeader,omitempty" yaml:"actionModifierResponseHeader,omitempty"`
+	Status         *ActionModifierStatus         `json:"actionModifierStatus,omitempty"         yaml:"actionModifierStatus,omitempty"`
+	Auth           *ActionModifierAuth           `json:"actionModifierAuth,omitempty"           yaml:"actionModifierAuth,omitempty"`
+	Version        *ActionModifierVersion        `json:"actionModifierVersion,omitempty"        yaml:"actionModifierVersion,omitempty"`
+	Age            *ActionModifierAge            `json:"actionModifierAge,omitempty"            yaml:"actionModifierAge,omitempty"`
 }
 
 type Action struct {
-	Route *reader.String `json:"route" optional:"true" yaml:"route"`
+	Route               string     `json:"route,omitempty"              yaml:"route,omitempty"`
+	Label               string     `json:"label,omitempty"              yaml:"label,omitempty"`
+	SkipGlobalModifiers bool       `json:"skipGlobalModifiers,omitzero" yaml:"skipGlobalModifiers,omitempty"`
+	Type                ActionType `json:"type"                         yaml:"type"`
 
-	Label string `json:"label,omitempty" optional:"true" yaml:"label,omitempty"`
+	Modifiers `yaml:",inline"`
 
-	SkipGlobalModifiers bool `json:"skipGlobalModifiers,omitempty" optional:"true" yaml:"skipGlobalModifiers,omitempty"`
-
-	Type *reader.String `json:"type" yaml:"type"`
-
-	GlobalModifier `yaml:",inline"`
-
-	ActionFile   *ActionFileData   `json:"file,omitempty"   optional:"true" yaml:"file,omitempty"`
-	ActionString *ActionStringData `json:"string,omitempty" optional:"true" yaml:"string,omitempty"`
-	ActionServer *ActionServerData `json:"server,omitempty" optional:"true" yaml:"server,omitempty"`
-	ActionReload *ActionReloadData `json:"reload,omitempty" optional:"true" yaml:"reload,omitempty"`
-}
-
-func (a *Action) GetPayload() ActionData {
-	switch a.TypeName() {
-	case ActionFile:
-		if a.ActionFile != nil {
-			return a.ActionFile
-		}
-	case ActionString:
-		if a.ActionString != nil {
-			return a.ActionString
-		}
-	case ActionServer:
-		if a.ActionServer != nil {
-			return a.ActionServer
-		}
-	case ActionReload:
-		if a.ActionReload != nil {
-			return a.ActionReload
-		}
-	}
-
-	return nil
-}
-
-func (a *Action) TypeName() ActionType {
-	if a.Type == nil {
-		return ""
-	}
-
-	return ActionType(a.Type.Must())
+	File   *ActionFileData   `json:"file,omitempty"   yaml:"file,omitempty"`
+	String *ActionStringData `json:"string,omitempty" yaml:"string,omitempty"`
+	Server *ActionServerData `json:"server,omitempty" yaml:"server,omitempty"`
+	Reload *ActionReloadData `json:"reload,omitempty" yaml:"reload,omitempty"`
 }
 
 type ActionType string
@@ -123,84 +62,67 @@ const (
 	ActionReload ActionType = "reload"
 )
 
-type ActionData interface {
-	action()
-	GetGlobalModifier() *GlobalModifier
-}
-
 type ActionFileData struct {
-	GlobalModifier `yaml:",inline"`
+	Modifiers `yaml:",inline"`
 
-	Path               *reader.String `json:"path"               yaml:"path"`
-	DontSetContentType bool           `json:"dontSetContentType" optional:"true" yaml:"dontSetContentType"`
+	Path               string `json:"path"                        yaml:"path"`
+	DontSetContentType bool   `json:"dontSetContentType,omitzero" yaml:"dontSetContentType,omitempty"`
 }
-
-func (a *ActionFileData) action() {}
 
 type ActionServerData struct {
-	GlobalModifier `yaml:",inline"`
+	Modifiers `yaml:",inline"`
 
-	Directory    *reader.String   `json:"directory"              yaml:"directory"`
-	IndexFiles   []*reader.String `json:"indexFiles,omitempty"   optional:"true"  yaml:"indexFiles,omitempty"`
-	NotFoundHTML *reader.String   `json:"notFoundHTML,omitempty" optional:"true"  yaml:"notFoundHTML,omitempty"`
+	Directory    string         `json:"directory"              yaml:"directory"`
+	IndexFiles   []string       `json:"indexFiles,omitempty"   yaml:"indexFiles,omitempty"`
+	NotFoundHTML *reader.String `json:"notFoundHTML,omitempty" yaml:"notFoundHTML,omitempty"`
 }
-
-func (a *ActionServerData) action() {}
 
 type ActionReloadData struct {
-	GlobalModifier `yaml:",inline"`
+	Modifiers `yaml:",inline"`
 }
-
-func (a *ActionReloadData) action() {}
 
 type ActionStringData struct {
-	GlobalModifier `yaml:",inline"`
+	Modifiers `yaml:",inline"`
 
-	Content *reader.String `json:"content" yaml:"content"`
+	Content *reader.String `json:"content,omitempty" yaml:"content,omitempty"`
 }
 
-func (a *ActionStringData) action() {}
-
 type ActionModifierResponseHeader struct {
-	Header   http.Header    `json:"header"             yaml:"header"`
-	Upstream *reader.String `json:"upstream,omitempty" optional:"true" yaml:"upstream,omitempty"`
+	Header   http.Header `json:"header"             yaml:"header"`
+	Upstream string      `json:"upstream,omitempty" yaml:"upstream,omitempty"`
 }
 
 type ActionModifierStatus struct {
-	Status   uint16         `json:"status"             yaml:"status"`
-	Upstream *reader.String `json:"upstream,omitempty" optional:"true" yaml:"upstream,omitempty"`
+	Status   int    `json:"status,omitzero"    yaml:"status,omitempty"`
+	Upstream string `json:"upstream,omitempty" yaml:"upstream,omitempty"`
 }
 
 type ActionModifierAuth struct {
-	// TODO: Mode OR|AND
-	Header      map[string][]*reader.String `json:"header,omitempty"          optional:"true" yaml:"header,omitempty"`
-	Query       map[string]*reader.String   `json:"query,omitempty"           optional:"true" yaml:"query,omitempty"`
-	IPWhiteList []string                    `json:"IPWhiteListlist,omitempty" optional:"true" yaml:"IPWhiteListlist,omitempty"`
-	IPFile      *reader.String              `json:"ipAllowlistFile,omitempty" optional:"true" yaml:"ipAllowlistFile,omitempty"`
-	Fallback    *ActionModifierAuthFallback `json:"fallback,omitempty"        optional:"true" yaml:"fallback,omitempty"`
+	Header          map[string][]string        `json:"header,omitempty"          yaml:"header,omitempty"`
+	Query           map[string]string          `json:"query,omitempty"           yaml:"query,omitempty"`
+	IPAllowlist     []string                   `json:"ipAllowlist,omitempty"     yaml:"ipAllowlist,omitempty"`
+	IPAllowlistFile *reader.String             `json:"ipAllowlistFile,omitempty" yaml:"ipAllowlistFile,omitempty"`
+	Fallback        ActionModifierAuthFallback `json:"fallback"                  yaml:"fallback"`
 }
 
 type ActionModifierAuthFallback struct {
-	Type ActionModifierAuthFallbackType `json:"type" yaml:"type"`
-
-	JumpTo    int    `json:"jumpTo,omitempty"    optional:"true" yaml:"jumpTo,omitempty"`
-	JumpLabel string `json:"jumpLabel,omitempty" optional:"true" yaml:"jumpLabel,omitempty"`
+	Type      AuthFallbackType `json:"type"                yaml:"type"`
+	JumpTo    int              `json:"jumpTo,omitzero"     yaml:"jumpTo,omitempty"`
+	JumpLabel string           `json:"jumpLabel,omitempty" yaml:"jumpLabel,omitempty"`
 }
 
-type ActionModifierAuthFallbackType string
+type AuthFallbackType string
 
 const (
-	AuthFallbackJump ActionModifierAuthFallbackType = "jump"
-	AuthFallbackNext ActionModifierAuthFallbackType = "next"
+	AuthFallbackJump AuthFallbackType = "jump"
+	AuthFallbackNext AuthFallbackType = "next"
 )
 
 type ActionModifierVersion struct {
-	Placeholder *reader.String `json:"placeholder" yaml:"placeholder"`
+	Placeholder string `json:"placeholder" yaml:"placeholder"`
 }
 
 type ActionModifierAge struct {
-	// Recipients are age public keys (x25519 "age1..." from `mihomo age keygen`, or ssh public keys)
-	Recipients []*reader.String `json:"recipients" yaml:"recipients"`
-	// Armor outputs PEM-style age armor format, defaults to true
-	Armor *bool `json:"armor,omitempty" optional:"true" yaml:"armor,omitempty"`
+	Recipients []*reader.String `json:"recipients"      yaml:"recipients"`
+	Armor      *bool            `json:"armor,omitempty" yaml:"armor,omitempty"`
 }
