@@ -3,7 +3,7 @@ module github.com/Sn0wo2/CatSync
 go 1.27.3
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/Sn0wo2/caelum v0.5.0
 	github.com/Sn0wo2/ordo v0.0.0
 	github.com/gofiber/fiber/v3 v3.7.0
