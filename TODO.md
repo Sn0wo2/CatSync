@@ -19,6 +19,7 @@
 - [X] `Action` 可配置的状态码
 - [ ] `Action` 可配置的限流
 - [ ] 考虑将`Action`的`Auth`鉴权改为用户(组)体系架构, 简化权限管理
+- [ ] `Action`的`Auth`支持`OR|AND`匹配模式
 - [X] `Fallback action`支持自定义`action`而不是`404 not found`(最后一个 action 作为 notfound handler)
 - [ ] 添加 `Action Type`: page
 - [ ] 添加 `Action Type` proxy: 反向代理Action(Rewrite: header、body, 健康检查)
