@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	filippo.io/age v1.3.2
 	github.com/Sn0wo2/caelum v0.5.0
-	github.com/Sn0wo2/ordo v0.0.0
+	github.com/Sn0wo2/ordo v0.1.0
 	github.com/gofiber/fiber/v3 v3.8.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/joho/godotenv v1.5.1
