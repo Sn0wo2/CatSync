@@ -9,7 +9,7 @@ require (
 	github.com/gofiber/fiber/v3 v3.8.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/joho/godotenv v1.5.1
-	github.com/prometheus/common v0.74.0
+	github.com/prometheus/common v0.75.0
 	golang.org/x/sync v0.25.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gopkg.in/yaml.v3 v3.0.1
